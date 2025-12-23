@@ -1,0 +1,44 @@
+{
+  "manifest_version": 3,
+  "name": "ALTTPR Simulator Bridge",
+  "version": "1.0.0",
+  "description": "Load ALTTPR seeds directly into the Z3R Simulator from alttpr.com seed pages",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "*://alttpr.com/*",
+    "*://*.github.io/*",
+    "http://localhost:*/*",
+    "http://127.0.0.1:*/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "*://alttpr.com/*/h/*",
+        "*://alttpr.com/h/*"
+      ],
+      "js": ["content-alttpr.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "*://*.github.io/z3rsim_offline/*",
+        "http://localhost:*/",
+        "http://localhost:*/#/*",
+        "http://127.0.0.1:*/",
+        "http://127.0.0.1:*/#/*"
+      ],
+      "js": ["content-simulator.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "ALTTPR Simulator Bridge"
+  }
+}
