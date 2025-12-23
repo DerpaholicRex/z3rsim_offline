@@ -1219,6 +1219,21 @@ window.addEventListener('z3rsim-seed-data', async (event) => {
 
         console.log('✅ Extension seed integration successful');
 
+        // Auto-navigate to game view by clicking the Play button
+        console.log('🎮 Auto-starting game...');
+        setTimeout(() => {
+            // Find the Play button by text content
+            const allButtons = Array.from(document.querySelectorAll('button'));
+            const playButton = allButtons.find(btn => btn.textContent.trim() === 'Play');
+
+            if (playButton) {
+                console.log('🎯 Clicking Play button to start game');
+                playButton.click();
+            } else {
+                console.warn('⚠️ Play button not found, user will need to click manually');
+            }
+        }, 500); // Short delay to ensure Angular is ready
+
     } catch (error) {
         console.error('❌ Failed to process extension seed data:', error);
         showErrorNotification(`Failed to load seed from extension: ${error.message}`);
