@@ -84,13 +84,19 @@ async function injectSeedData() {
     }
 }
 
-// Run immediately (document_start ensures we run before the page's scripts)
-injectSeedData();
-
-// Also listen for the page's DOMContentLoaded in case we need to retry
-document.addEventListener('DOMContentLoaded', () => {
-    console.log('📄 Simulator page loaded');
-    // The injection already happened at document_start, but we could retry here if needed
-});
+// Wait for DOMContentLoaded to ensure the page's event listeners are registered
+// The page registers its 'z3rsim-seed-data' listener during DOMContentLoaded,
+// so we must wait for that before dispatching our event
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+        console.log('📄 Simulator page loaded, injecting seed data...');
+        // Small delay to ensure page scripts have executed
+        setTimeout(injectSeedData, 100);
+    });
+} else {
+    // DOM already loaded
+    console.log('📄 Simulator page already loaded, injecting seed data...');
+    setTimeout(injectSeedData, 100);
+}
 
 console.log('✅ ALTTPR Simulator Bridge content script initialized on simulator');

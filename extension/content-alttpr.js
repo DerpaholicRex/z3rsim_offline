@@ -143,8 +143,9 @@ async function loadSeedInSimulator(hash, button) {
         button.innerHTML = '🚀 Opening simulator...';
 
         // Get simulator URL and open in new tab
+        // Open at home route (not game) so data loads before game initializes
         const simulatorUrl = await getSimulatorUrl();
-        const fullUrl = `${simulatorUrl}/#/game?fromExtension=true&hash=${hash}`;
+        const fullUrl = `${simulatorUrl}/#/?fromExtension=true&hash=${hash}`;
 
         console.log('🌐 Opening simulator at:', fullUrl);
         window.open(fullUrl, '_blank');
