@@ -1135,20 +1135,141 @@ function showSuccessNotification(message) {
     }, 5000);
 }
 
+// Function to show error notification
+function showErrorNotification(message) {
+    // Remove any existing error notification
+    const existingNotification = document.querySelector('.error-notification');
+    if (existingNotification) {
+        existingNotification.remove();
+    }
 
+    // Create error notification
+    const notification = document.createElement('div');
+    notification.className = 'alert alert-danger error-notification';
+    notification.setAttribute('role', 'alert');
+    notification.style.position = 'fixed';
+    notification.style.top = '20px';
+    notification.style.right = '20px';
+    notification.style.zIndex = '9999';
+    notification.style.minWidth = '300px';
+    notification.style.boxShadow = '0 4px 6px rgba(0,0,0,0.1)';
+    notification.innerHTML = `
+        <strong>❌ Error:</strong> ${message}
+    `;
+
+    // Add close button
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'close';
+    closeBtn.setAttribute('data-dismiss', 'alert');
+    closeBtn.setAttribute('aria-label', 'Close');
+    closeBtn.innerHTML = '<span aria-hidden="true">&times;</span>';
+    closeBtn.onclick = function() {
+        notification.remove();
+    };
+    notification.appendChild(closeBtn);
+
+    // Add to page
+    document.body.appendChild(notification);
+
+    // Auto-remove after 8 seconds (longer for errors so users can read them)
+    setTimeout(function() {
+        if (notification.parentNode) {
+            notification.remove();
+        }
+    }, 8000);
+}
+
+// Browser Extension Integration
+// Listen for seed data from extension content script
+window.addEventListener('z3rsim-seed-data', async (event) => {
+    console.log('🔌 Received seed data from extension:', event.detail);
+
+    try {
+        const { hash, spoiler, meta } = event.detail;
+
+        if (!spoiler) {
+            throw new Error('No spoiler data received from extension');
+        }
+
+        // Save to localStorage using existing function
+        window.saveSpoilerLogToLocalStorage(spoiler);
+        localStorage.setItem('seedHash', hash);
+
+        console.log('💾 Seed data saved to localStorage');
+
+        // Generate item array using existing function
+        const itemArray = await window.loadAndGenerateItemArray();
+
+        if (!itemArray || itemArray.length === 0) {
+            throw new Error('Failed to generate item array from seed data');
+        }
+
+        console.log('📊 Item array generated:', itemArray.length, 'locations');
+        localStorage.setItem('itemArray', itemArray.join(''));
+
+        // Update page title with seed hash
+        const titleElement = document.querySelector('h1.title small');
+        if (titleElement && hash) {
+            titleElement.textContent = `(Open) Seed: ${hash}`;
+        }
+
+        // Show success notification
+        showSuccessNotification(`Seed ${hash} loaded from extension! 🎮`);
+
+        console.log('✅ Extension seed integration successful');
+
+    } catch (error) {
+        console.error('❌ Failed to process extension seed data:', error);
+        showErrorNotification(`Failed to load seed from extension: ${error.message}`);
+    }
+});
+
+// Check for extension parameters on page load
+async function checkExtensionParameters() {
+    // Parse URL parameters from hash (Angular routing uses hash-based URLs)
+    const hashParts = window.location.hash.split('?');
+    if (hashParts.length < 2) {
+        return false; // No query parameters
+    }
+
+    const urlParams = new URLSearchParams(hashParts[1]);
+    const fromExtension = urlParams.get('fromExtension');
+    const hash = urlParams.get('hash');
+
+    if (fromExtension !== 'true' || !hash) {
+        return false; // Not from extension
+    }
+
+    console.log('🔌 Detected extension launch with hash:', hash);
+    console.log('⏳ Waiting for extension content script to inject seed data...');
+
+    // The extension content script will dispatch the 'z3rsim-seed-data' event
+    // We just need to wait for it (the event listener above will handle it)
+
+    return true;
+}
 
 // Initialize when page loads
 document.addEventListener('DOMContentLoaded', function() {
     console.log('🎮 Z3R Simulator with Item Array Generator loaded');
 
-    // Check if we have a spoiler log in localStorage
-    if (window.hasSpoilerLogInLocalStorage()) {
-        console.log('📱 Found existing spoiler log in localStorage');
-        // Optionally auto-generate item array on load
-        // window.loadAndGenerateItemArray();
-    } else {
-        console.log('ℹ️  No spoiler log in localStorage. Click "Load Spoiler Log" to upload one.');
-    }
+    // Check if opened from extension
+    checkExtensionParameters().then(fromExtension => {
+        if (fromExtension) {
+            console.log('🔌 Simulator opened from browser extension');
+            // The seed data will be received via the 'z3rsim-seed-data' event
+        } else {
+            // Normal load - check for existing spoiler log
+            if (window.hasSpoilerLogInLocalStorage()) {
+                console.log('📱 Found existing spoiler log in localStorage');
+                // Optionally auto-generate item array on load
+                // window.loadAndGenerateItemArray();
+            } else {
+                console.log('ℹ️  No spoiler log in localStorage. Click "Load Spoiler Log" to upload one.');
+            }
+        }
+    });
 });
 </script>
 </body>
