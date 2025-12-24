@@ -5,7 +5,7 @@ console.log('🔌 ALTTPR Simulator Bridge extension loaded on alttpr.com');
 
 // Configuration
 const SIMULATOR_URLS = {
-    production: 'https://USERNAME.github.io/z3rsim_offline',  // TODO: Update with actual GitHub Pages URL
+    production: 'https://derpaholicrex.github.io/z3rsim_offline',  // TODO: Update with actual GitHub Pages URL
     localhost: 'http://localhost:8080'
 };
 

@@ -930,8 +930,8 @@ function addFileBehavior() {
             // Show success notification
             showSuccessNotification('Spoiler log successfully loaded!');
 
-            // You can now use the itemArray in your application
-            // For example: window.currentItemArray = itemArray;
+            // Activate the alttpr.com Seed tab with settings
+            activateAlttprSeedMode(seed, spoilerLogData.meta);
 
           } catch (error) {
             console.error('❌ Error loading spoiler log:', error);
@@ -1077,6 +1077,9 @@ async function generateNewSeed() {
             }
         }
 
+        // Activate the alttpr.com Seed tab with settings
+        activateAlttprSeedMode(spoilerData.hash, spoilerData.spoiler?.meta);
+
     } catch (error) {
         console.error('❌ Seed generation failed:', error);
         showErrorNotification(`Failed to generate seed: ${error.message}`);
@@ -1180,6 +1183,364 @@ function showErrorNotification(message) {
     }, 8000);
 }
 
+// Function to display seed info panel with hash and settings
+function displaySeedInfoPanel(hash, meta) {
+    // Remove existing panel if any
+    const existingPanel = document.querySelector('.seed-info-panel');
+    if (existingPanel) {
+        existingPanel.remove();
+    }
+
+    // Find insertion point (after warning banner or after navbar)
+    const warningBanner = document.querySelector('.warning-banner');
+    const navbar = document.querySelector('nav.navbar');
+    const insertAfter = warningBanner || navbar;
+
+    if (!insertAfter) {
+        console.warn('⚠️ Could not find insertion point for seed info panel');
+        return;
+    }
+
+    // Create the panel
+    const panel = document.createElement('div');
+    panel.className = 'alert alert-info seed-info-panel';
+    panel.setAttribute('role', 'alert');
+    panel.style.margin = '0';
+    panel.style.borderRadius = '0';
+    panel.style.borderTop = '1px solid #bee5eb';
+
+    // Build the hash/URL section
+    const seedUrl = hash ? `https://alttpr.com/en/h/${hash}` : null;
+    const hashSection = hash ? `
+        <div style="margin-bottom: 10px;">
+            <strong>🎲 Seed:</strong>
+            <a href="${seedUrl}" target="_blank" rel="noopener noreferrer" style="font-family: monospace; font-size: 1.1em;">
+                ${hash}
+            </a>
+            <small style="margin-left: 10px;">
+                <a href="${seedUrl}" target="_blank" rel="noopener noreferrer" title="Open on alttpr.com">
+                    <i class="fa fa-external-link"></i> View on alttpr.com
+                </a>
+            </small>
+        </div>
+    ` : '';
+
+    // Build settings section if meta is available
+    let settingsSection = '';
+    if (meta && Object.keys(meta).length > 0) {
+        // Format settings for display
+        const settingsLabels = {
+            mode: 'World State',
+            goal: 'Goal',
+            item_placement: 'Item Placement',
+            dungeon_items: 'Dungeon Items',
+            accessibility: 'Accessibility',
+            weapons: 'Swords',
+            entrances: 'Entrance Shuffle',
+            hints: 'Hints',
+            entry_crystals_tower: 'Tower Crystals',
+            entry_crystals_ganon: 'Ganon Crystals'
+        };
+
+        const settingsFormatters = {
+            mode: (v) => v ? v.charAt(0).toUpperCase() + v.slice(1) : v,
+            goal: (v) => {
+                const goals = { ganon: 'Defeat Ganon', dungeons: 'All Dungeons', pedestal: 'Pedestal', triforce: 'Triforce Hunt', fast_ganon: 'Fast Ganon' };
+                return goals[v] || v;
+            },
+            item_placement: (v) => v ? v.charAt(0).toUpperCase() + v.slice(1) : v,
+            dungeon_items: (v) => {
+                const items = { standard: 'Standard', mc: 'Maps/Compasses', mcs: 'Maps/Compasses/Small Keys', full: 'Keysanity' };
+                return items[v] || v;
+            },
+            accessibility: (v) => v ? v.charAt(0).toUpperCase() + v.slice(1) : v,
+            weapons: (v) => {
+                const weapons = { randomized: 'Randomized', assured: 'Assured', vanilla: 'Vanilla', swordless: 'Swordless' };
+                return weapons[v] || v;
+            },
+            entrances: (v) => v === 'none' ? 'None' : (v ? v.charAt(0).toUpperCase() + v.slice(1) : v),
+            hints: (v) => v === 'on' ? 'On' : 'Off'
+        };
+
+        // Build settings list
+        const settingsHtml = Object.entries(settingsLabels)
+            .filter(([key]) => meta[key] !== undefined)
+            .map(([key, label]) => {
+                const formatter = settingsFormatters[key] || ((v) => v);
+                const value = formatter(meta[key]);
+                return `<span style="margin-right: 15px; white-space: nowrap;"><strong>${label}:</strong> ${value}</span>`;
+            })
+            .join('');
+
+        if (settingsHtml) {
+            settingsSection = `
+                <div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed #bee5eb;">
+                    <strong>🔒 Seed Settings (locked):</strong>
+                    <div style="margin-top: 5px; display: flex; flex-wrap: wrap; gap: 5px 0;">
+                        ${settingsHtml}
+                    </div>
+                </div>
+            `;
+        }
+    }
+
+    panel.innerHTML = hashSection + settingsSection;
+
+    // Insert the panel
+    insertAfter.parentNode.insertBefore(panel, insertAfter.nextSibling);
+    console.log('📋 Seed info panel displayed');
+}
+
+// Function to update seed info panel from localStorage
+function updateSeedInfoFromLocalStorage() {
+    try {
+        const hash = localStorage.getItem('seedHash');
+        const spoilerLogJson = localStorage.getItem('z3r_spoiler_log');
+
+        if (!hash && !spoilerLogJson) {
+            return; // No seed info to display
+        }
+
+        let meta = null;
+        if (spoilerLogJson) {
+            const spoilerLog = JSON.parse(spoilerLogJson);
+            meta = spoilerLog.meta || null;
+        }
+
+        if (hash || meta) {
+            activateAlttprSeedMode(hash, meta);
+        }
+    } catch (error) {
+        console.error('❌ Error updating seed info from localStorage:', error);
+    }
+}
+
+// ============================================
+// alttpr.com Seed Tab Functionality
+// ============================================
+
+// Add the 4th tab "alttpr.com Seed" to the mode selector
+function addAlttprSeedTab() {
+    const btnGroup = document.querySelector('.btn-group.mode-select-radio');
+    if (!btnGroup) {
+        console.warn('⚠️ Could not find mode selector btn-group');
+        return false;
+    }
+
+    // Check if already added
+    if (document.getElementById('alttpr-seed-tab')) {
+        return true;
+    }
+
+    // Create the new tab button
+    const tab = document.createElement('label');
+    tab.id = 'alttpr-seed-tab';
+    tab.className = 'btn btn-default ng-untouched ng-pristine ng-valid';
+    tab.setAttribute('btnradio', 'alttpr');
+    tab.setAttribute('name', 'alttpr-gen-button');
+    tab.style.display = 'none'; // Hidden until a seed is loaded
+    tab.innerHTML = '🌐 alttpr.com Seed';
+
+    // Add click handler to select this tab
+    tab.onclick = function(e) {
+        e.preventDefault();
+        selectAlttprSeedTabUI();
+    };
+
+    btnGroup.appendChild(tab);
+    console.log('📌 alttpr.com Seed tab added');
+    return true;
+}
+
+// Select the alttpr.com seed tab UI (visual selection)
+function selectAlttprSeedTabUI() {
+    const btnGroup = document.querySelector('.btn-group.mode-select-radio');
+    if (!btnGroup) return;
+
+    // Remove 'active' from all tabs
+    btnGroup.querySelectorAll('label').forEach(label => {
+        label.classList.remove('active');
+    });
+
+    // Add 'active' to alttpr tab
+    const alttprTab = document.getElementById('alttpr-seed-tab');
+    if (alttprTab) {
+        alttprTab.classList.add('active');
+    }
+}
+
+// Show the alttpr.com seed tab and populate settings
+function showAlttprSeedTab(hash, meta) {
+    // First ensure the tab exists
+    addAlttprSeedTab();
+
+    const alttprTab = document.getElementById('alttpr-seed-tab');
+    if (!alttprTab) {
+        console.warn('⚠️ Could not find alttpr seed tab');
+        return;
+    }
+
+    // Show the tab
+    alttprTab.style.display = '';
+
+    // Select the tab
+    selectAlttprSeedTabUI();
+
+    // Update the form settings to show the loaded seed's values
+    updateFormWithSeedSettings(hash, meta);
+
+    // Remove the old alert panel if it exists (now redundant)
+    const oldPanel = document.querySelector('.seed-info-panel');
+    if (oldPanel) {
+        oldPanel.remove();
+    }
+
+    console.log('🌐 alttpr.com Seed tab shown and selected');
+}
+
+// Update the form settings display with seed meta values
+function updateFormWithSeedSettings(hash, meta) {
+    if (!meta) return;
+
+    const form = document.querySelector('.form-horizontal');
+    if (!form) {
+        console.warn('⚠️ Could not find settings form');
+        return;
+    }
+
+    // Mapping of meta keys to display labels and formatters
+    const settingsConfig = {
+        item_placement: {
+            label: 'Item Placement',
+            format: (v) => v ? v.charAt(0).toUpperCase() + v.slice(1) : v
+        },
+        dungeon_items: {
+            label: 'Dungeons Items',
+            format: (v) => {
+                const items = { standard: 'Standard', mc: 'Maps/Compasses', mcs: 'Maps/Compasses/Small Keys', full: 'Keysanity' };
+                return items[v] || v;
+            }
+        },
+        accessibility: {
+            label: 'Accessibility',
+            format: (v) => {
+                const acc = { items: '100% Inventory', locations: '100% Locations', none: 'Beatable' };
+                return acc[v] || v;
+            }
+        },
+        goal: {
+            label: 'Goal',
+            format: (v) => {
+                const goals = { ganon: 'Defeat Ganon', dungeons: 'All Dungeons', pedestal: 'Pedestal', triforce: 'Triforce Hunt', fast_ganon: 'Fast Ganon' };
+                return goals[v] || v;
+            }
+        },
+        entry_crystals_tower: {
+            label: 'Open Tower',
+            format: (v) => v + ' Crystals'
+        },
+        entry_crystals_ganon: {
+            label: 'Ganon Vulnerable',
+            format: (v) => v + ' Crystals'
+        },
+        mode: {
+            label: 'World State',
+            format: (v) => v ? v.charAt(0).toUpperCase() + v.slice(1) : v
+        },
+        hints: {
+            label: 'Hints',
+            format: (v) => v === 'on' ? 'On' : 'Off'
+        },
+        weapons: {
+            label: 'Swords',
+            format: (v) => {
+                const weapons = { randomized: 'Randomized', assured: 'Assured', vanilla: 'Vanilla', swordless: 'Swordless' };
+                return weapons[v] || v;
+            }
+        }
+    };
+
+    // Update each form field
+    const formGroups = form.querySelectorAll('.form-group');
+    formGroups.forEach(group => {
+        const label = group.querySelector('.control-label');
+        const value = group.querySelector('.seed-type-descriptor');
+
+        if (!label || !value) return;
+
+        const labelText = label.textContent.trim();
+
+        // Find matching config
+        for (const [key, config] of Object.entries(settingsConfig)) {
+            if (config.label === labelText && meta[key] !== undefined) {
+                // Update the value while preserving the question mark icon
+                const questionMark = value.querySelector('.question-mark');
+                const formattedValue = config.format(meta[key]);
+                value.innerHTML = formattedValue + ' ';
+                if (questionMark) {
+                    value.appendChild(questionMark);
+                }
+                break;
+            }
+        }
+    });
+
+    // Add seed hash display near the Play button if not already there
+    addSeedHashDisplay(hash);
+}
+
+// Add seed hash display near the Seed input/Play button area
+function addSeedHashDisplay(hash) {
+    if (!hash) return;
+
+    // Remove existing display
+    const existing = document.getElementById('loaded-seed-hash-display');
+    if (existing) {
+        existing.remove();
+    }
+
+    // Find the Seed input group
+    const seedFormGroup = Array.from(document.querySelectorAll('.form-group')).find(
+        fg => fg.querySelector('.control-label')?.textContent.trim() === 'Seed'
+    );
+
+    if (!seedFormGroup) return;
+
+    // Create hash display element
+    const hashDisplay = document.createElement('div');
+    hashDisplay.id = 'loaded-seed-hash-display';
+    hashDisplay.className = 'form-group';
+    hashDisplay.innerHTML = `
+        <label class="col-sm-4 control-label" style="color: #31708f;">
+            <i class="fa fa-link"></i> Loaded Seed
+        </label>
+        <p class="col-sm-8 seed-type-descriptor" style="color: #31708f;">
+            <a href="https://alttpr.com/en/h/${hash}" target="_blank" rel="noopener noreferrer"
+               style="font-family: monospace; font-weight: bold;">
+                ${hash}
+            </a>
+            <small>
+                <a href="https://alttpr.com/en/h/${hash}" target="_blank" rel="noopener noreferrer"
+                   title="Open on alttpr.com" style="margin-left: 8px;">
+                    <i class="fa fa-external-link"></i>
+                </a>
+            </small>
+        </p>
+    `;
+
+    // Insert before the Seed input group
+    seedFormGroup.parentNode.insertBefore(hashDisplay, seedFormGroup);
+}
+
+// Update the existing functions to use the new tab system
+function activateAlttprSeedMode(hash, meta) {
+    // Add tab if needed (with delay to ensure Angular has rendered)
+    setTimeout(() => {
+        addAlttprSeedTab();
+        showAlttprSeedTab(hash, meta);
+    }, 100);
+}
+
 // Browser Extension Integration
 // Listen for seed data from extension content script
 window.addEventListener('z3rsim-seed-data', async (event) => {
@@ -1213,6 +1574,9 @@ window.addEventListener('z3rsim-seed-data', async (event) => {
         if (titleElement && hash) {
             titleElement.textContent = `(Open) Seed: ${hash}`;
         }
+
+        // Activate the alttpr.com Seed tab with settings
+        activateAlttprSeedMode(hash, spoiler.meta);
 
         // Show success notification
         showSuccessNotification(`Seed ${hash} loaded from extension! 🎮`);
@@ -1273,8 +1637,9 @@ document.addEventListener('DOMContentLoaded', function() {
             // Normal load - check for existing spoiler log
             if (window.hasSpoilerLogInLocalStorage()) {
                 console.log('📱 Found existing spoiler log in localStorage');
-                // Optionally auto-generate item array on load
-                // window.loadAndGenerateItemArray();
+                // Display seed info panel if we have seed data
+                // Delay to ensure UI elements (warning banner) are created first
+                setTimeout(updateSeedInfoFromLocalStorage, 1200);
             } else {
                 console.log('ℹ️  No spoiler log in localStorage. Click "Load Spoiler Log" to upload one.');
             }
